@@ -5,7 +5,7 @@ from .masking import Strategy
 from .models import DEFAULT_ENTITIES, EntityType, MaskResult, Span
 from .ocr import AzureDocumentIntelligenceOCR, OcrEngine, OcrError, OcrResult, TesseractOCR
 
-__version__ = "0.3.4"
+__version__ = "0.3.5"
 
 __all__ = [
     "PIIMasker", "VLLMClient", "Strategy", "EntityType", "DEFAULT_ENTITIES", "MaskResult", "Span",

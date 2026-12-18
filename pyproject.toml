@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "docmask"
-version = "0.3.4"
+version = "0.3.5"
 description = "Lokal vLLM destekli PII maskeleme: PDF / DOC / DOCX (KVKK)"
 readme = "README.md"
 requires-python = ">=3.10"
