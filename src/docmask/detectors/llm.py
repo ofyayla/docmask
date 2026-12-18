@@ -115,6 +115,12 @@ class VLLMClient:
                 except _BadRequest as e:
                     if self._drop_rejected_thinking_param(str(e)):
                         continue  # aynı json modunu thinking parametresi olmadan tekrar dene
+                    if _is_generation_failure(str(e)):
+                        # Mod destekleniyor ama bu seferki üretim şemaya uymadı (Groq: 400
+                        # json_validate_failed). vLLM'de 200 + bozuk JSON'a denk: aynı modda tekrar dene.
+                        log.warning("Sunucu üretilen JSON'u reddetti (mode=%s); tekrar deneniyor", mode)
+                        last_err = LLMParseError(f"Sunucu üretilen JSON'u reddetti (mode={mode}): {e}")
+                        continue
                     if self._resolved_mode:
                         raise LLMError(f"vLLM isteği reddetti (json_mode={mode}): {e}") from e
                     log.warning("json_mode=%s reddedildi (%s); sıradaki deneniyor", mode, e)
@@ -212,6 +218,15 @@ class VLLMClient:
 
 class _BadRequest(Exception):
     pass
+
+
+_GENERATION_FAILURE = ("json_validate_failed", "failed to generate json")
+
+
+def _is_generation_failure(error: str) -> bool:
+    """400, modun desteklenmemesinden değil, tek bir üretimin şemayı tutturamamasından mı?"""
+    err = error.lower()
+    return any(k in err for k in _GENERATION_FAILURE)
 
 
 _THINK = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)

@@ -162,9 +162,20 @@ VLLMClient(
 pip install -e ".[dev]" && pytest -q
 ```
 
-Testler gerçek vLLM gerektirmez: `tests/conftest.py` içindeki sahte OpenAI-uyumlu sunucu (`httpx.MockTransport`) structured-output reddi, 5xx, `<think>` blokları, halüsinasyon ve kesik JSON senaryolarını taklit eder.
+Testler gerçek vLLM gerektirmez: `tests/conftest.py` içindeki sahte OpenAI-uyumlu sunucu (`httpx.MockTransport`) structured-output reddi, 5xx, `<think>` blokları, halüsinasyon, kesik JSON ve Groq tarzı `400 json_validate_failed` senaryolarını taklit eder.
+
+PDF/OCR testleri DejaVu Sans fontunu `/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf` yolunda arar
+(Debian/Ubuntu: `apt install fonts-dejavu-core`); font yoksa bu testler `FzErrorSystem` ile düşer.
+macOS'ta Docker ile:
+
+```bash
+docker run --rm -v "$PWD:/src:ro" python:3.12-slim sh -c \
+  "apt-get -qq update && apt-get -qq install -y fonts-dejavu-core && cp -r /src /d && cd /d && pip install -q -e '.[dev]' && pytest -q"
+```
 
 ## Sürüm notları
+
+**0.3.5** — PDF redaksiyonunda komşu metin bozulması düzeltildi: PyMuPDF 2.x (MuPDF 1.28) maskeden sonraki metni ~1 glif sola kaydırıp kutunun altına sokuyordu ("Burak Demir ile" → "[AD_SOYAD_1]e"). Bağımlılık `pymupdf>=1.24,<2` olarak sınırlandı; maskeden sonraki kelimelerin konumunu denetleyen regresyon testi eklendi. Groq gibi sunucuların modelin şemaya uymayan çıktısı için döndürdüğü geçici `400 json_validate_failed` artık işi durdurmuyor, aynı modda tekrar deneniyor.
 
 **0.3.4** — Gerçek model çıktısıyla bulunan yanlış pozitifler için tip doğrulaması: LLM'in TCKN/VKN/IBAN/kart/telefon/e-posta bulguları kendi doğrulayıcısından geçmeli (yıllar, tutarlar, "3", "Yes" artık TCKN olamaz); AD_SOYAD/KURUM para birimi ("TRY"), birim, genel kelime ya da yalnızca ülke/il adı ("Türkiye", "Ankara") olamaz. Tablo sütunundaki doğum yılları ("Birth year" başlığı + kişi adı komşuluğu) kuralla yakalanıyor.
 
