@@ -23,8 +23,11 @@ KNOWN = {
 
 
 class FakeVLLM:
-    def __init__(self, reject_modes=(), hallucinate=False, fail_times=0, wrap_think=False):
+    def __init__(self, reject_modes=(), hallucinate=False, fail_times=0, wrap_think=False,
+                 json_fail_times=0):
         self.reject_modes = set(reject_modes)
+        # Groq gibi sunucular modelin ürettiği JSON şemaya uymazsa 400 json_validate_failed döner
+        self.json_fail_times = json_fail_times
         self.hallucinate = hallucinate
         self.fail_times = fail_times
         self.wrap_think = wrap_think
@@ -48,6 +51,12 @@ class FakeVLLM:
             self.fail_times -= 1
             return httpx.Response(503, text="overloaded")
         mode = self._mode(body)
+        if self.json_fail_times > 0 and mode == "response_format":
+            self.json_fail_times -= 1
+            return httpx.Response(400, json={"error": {
+                "message": "Failed to generate JSON. Please adjust your prompt. See 'failed_generation' for more details.",
+                "type": "invalid_request_error", "code": "json_validate_failed",
+                "failed_generation": '{"entities": [{"text": "Ayşe'}})
         if mode in self.reject_modes:
             return httpx.Response(400, json={"error": f"{mode} not supported"})
         user = body["messages"][-1]["content"]
