@@ -97,3 +97,30 @@ def test_scanned_pdf_ocr(tmp_path, fake_vllm):
     ocr_txt = d[0].get_textpage_ocr(language="tur", dpi=200, full=True).extractText()
     assert TCKN not in ocr_txt and "Yılmaz" not in ocr_txt and "ornek.com" not in ocr_txt
     (tmp_path / "scan_render.png").write_bytes(d[0].get_pixmap(dpi=110).tobytes("png"))
+
+
+def _word_x(path: Path, word: str) -> float:
+    with pymupdf.open(path) as d:
+        for w in d[0].get_text("words"):
+            if w[4].startswith(word):
+                return w[0]
+    raise AssertionError(f"{word!r} bulunamadı")
+
+
+def test_pdf_text_after_mask_keeps_position(tmp_path, fake_vllm):
+    """Maskeden sonraki metin yerinde kalmalı. PyMuPDF 2.x (MuPDF 1.28) redaksiyonda
+    satırın kalanını ~1 glif genişliği sola kaydırıyor; kayan harfler maskenin beyaz/siyah
+    kutusunun altında kalıp görünmez oluyor ("ile" → "e"). Metin katmanı testleri bunu yakalamaz."""
+    _, client = fake_vllm()
+    src, out = tmp_path / "s.pdf", tmp_path / "s_masked.pdf"
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_font(fontname="dv", fontfile=FONT)
+    page.insert_text((60, 80), "Ödemeler 4111 1111 1111 1111 numaralı karttan alınır.", fontname="dv", fontsize=10)
+    page.insert_text((60, 100), "Temsilci Ahmet Yılmaz ile görüşüldü.", fontname="dv", fontsize=10)
+    doc.save(src)
+    before = {w: _word_x(src, w) for w in ("numaralı", "ile", "görüşüldü")}
+    for strategy in ("pseudonym", "redact"):
+        PIIMasker(client, strategy=strategy).mask_file(src, out)
+        for w, x in before.items():
+            assert abs(_word_x(out, w) - x) < 0.5, f"{strategy}: {w!r} {x:.1f} → {_word_x(out, w):.1f}"
